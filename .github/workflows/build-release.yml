@@ -310,8 +310,21 @@ jobs:
       - name: Install dependencies (ubuntu only)
         if: matrix.os == 'ubuntu-22.04' && steps.check_asset.outputs.skip_build != 'true'
         run: |
-          sudo apt-get update
-          sudo apt-get install -y libxslt1.1 libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+          for attempt in 1 2 3; do
+            sudo apt-get -o Acquire::ForceIPv4=true -o Acquire::Retries=5 -o APT::Update::Error-Mode=any update && break
+            echo "apt-get update attempt $attempt failed, retrying..."
+            sleep 5
+          done
+          sudo apt-get -o Acquire::ForceIPv4=true -o Acquire::Retries=5 install -y libxslt1.1 libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+
+      - name: Tauri NSIS Cache (windows only)
+        if: matrix.os == 'windows-latest' && steps.check_asset.outputs.skip_build != 'true'
+        uses: actions/cache@v6
+        with:
+          path: ~/AppData/Local/tauri
+          key: tauri-tools-v2-${{ runner.os }}-${{ hashFiles('src-tauri/Cargo.lock') }}
+          restore-keys: |
+            tauri-tools-v2-${{ runner.os }}-
 
       - name: Install Node
         if: steps.check_asset.outputs.skip_build != 'true'
@@ -468,10 +481,10 @@ jobs:
           sudo ls -lR /etc/apt/
 
           cat > /tmp/sources.list << EOF
-          deb [arch=amd64,i386] http://archive.ubuntu.com/ubuntu jammy main multiverse universe restricted
-          deb [arch=amd64,i386] http://archive.ubuntu.com/ubuntu jammy-security main multiverse universe restricted
-          deb [arch=amd64,i386] http://archive.ubuntu.com/ubuntu jammy-updates main multiverse universe restricted
-          deb [arch=amd64,i386] http://archive.ubuntu.com/ubuntu jammy-backports main multiverse universe restricted
+          deb [arch=amd64,i386] http://azure.archive.ubuntu.com/ubuntu jammy main multiverse universe restricted
+          deb [arch=amd64,i386] http://azure.archive.ubuntu.com/ubuntu jammy-security main multiverse universe restricted
+          deb [arch=amd64,i386] http://azure.archive.ubuntu.com/ubuntu jammy-updates main multiverse universe restricted
+          deb [arch=amd64,i386] http://azure.archive.ubuntu.com/ubuntu jammy-backports main multiverse universe restricted
 
           deb [arch=armhf,arm64] http://ports.ubuntu.com/ubuntu-ports jammy main multiverse universe restricted
           deb [arch=armhf,arm64] http://ports.ubuntu.com/ubuntu-ports jammy-security main multiverse universe restricted
@@ -483,9 +496,13 @@ jobs:
           sudo mv /tmp/sources.list /etc/apt/sources.list
 
           sudo dpkg --add-architecture ${{ matrix.arch }}
-          sudo apt update
+          for attempt in 1 2 3; do
+            sudo apt-get -o Acquire::ForceIPv4=true -o Acquire::Retries=5 -o APT::Update::Error-Mode=any update && break
+            echo "apt-get update attempt $attempt failed, retrying..."
+            sleep 5
+          done
 
-          sudo apt install -y \
+          sudo apt-get -o Acquire::ForceIPv4=true -o Acquire::Retries=5 install -y \
             libxslt1.1:${{ matrix.arch }} \
             libwebkit2gtk-4.1-dev:${{ matrix.arch }} \
             libayatana-appindicator3-dev:${{ matrix.arch }} \
@@ -496,14 +513,14 @@ jobs:
       - name: 'Install aarch64 tools'
         if: matrix.target == 'aarch64-unknown-linux-gnu' && steps.check_asset.outputs.skip_build != 'true'
         run: |
-          sudo apt install -y \
+          sudo apt-get -o Acquire::ForceIPv4=true -o Acquire::Retries=5 install -y \
             gcc-aarch64-linux-gnu \
             g++-aarch64-linux-gnu
 
       - name: 'Install armv7 tools'
         if: matrix.target == 'armv7-unknown-linux-gnueabihf' && steps.check_asset.outputs.skip_build != 'true'
         run: |
-          sudo apt install -y \
+          sudo apt-get -o Acquire::ForceIPv4=true -o Acquire::Retries=5 install -y \
             gcc-arm-linux-gnueabihf \
             g++-arm-linux-gnueabihf
 
@@ -641,6 +658,15 @@ jobs:
           Expand .\Microsoft.WebView2.FixedVersionRuntime.133.0.3065.92.${{ matrix.arch }}.cab -F:* ./src-tauri
           Remove-Item .\src-tauri\tauri.windows.conf.json
           Rename-Item .\src-tauri\webview2.${{ matrix.arch }}.json tauri.windows.conf.json
+
+      - name: Tauri NSIS Cache (windows only)
+        if: steps.check_asset.outputs.skip_build != 'true'
+        uses: actions/cache@v6
+        with:
+          path: ~/AppData/Local/tauri
+          key: tauri-tools-v2-${{ runner.os }}-${{ hashFiles('src-tauri/Cargo.lock') }}
+          restore-keys: |
+            tauri-tools-v2-${{ runner.os }}-
 
       - name: Add Rust Target
         if: steps.check_asset.outputs.skip_build != 'true'
