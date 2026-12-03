@@ -3,7 +3,7 @@ use reqwest::Client;
 use super::UnlockItem;
 
 pub(crate) const GEMINI_NAME: &str = "Gemini";
-const BLOCKED_CODES: [&str; 9] = ["CHN", "RUS", "BLR", "CUB", "IRN", "PRK", "SYR", "HKG", "MAC"];
+const BLOCKED_CODES: [&str; 8] = ["CHN", "RUS", "BLR", "CUB", "IRN", "PRK", "SYR", "MAC"];
 const REGION_MARKER: &str = ",2,1,200,\"";
 
 pub(super) async fn check_gemini(client: &Client) -> UnlockItem {
