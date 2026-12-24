@@ -329,12 +329,17 @@ jobs:
 
           sudo dpkg --add-architecture ${{ matrix.arch }}
           for attempt in 1 2 3; do
-            sudo apt-get -o Acquire::ForceIPv4=true -o Acquire::Retries=5 -o APT::Update::Error-Mode=any update && break
-            echo "apt-get update attempt $attempt failed, retrying..."
+            if sudo apt-get -o Acquire::ForceIPv4=true -o Acquire::Retries=5 -o APT::Update::Error-Mode=any update &&
+              expat=$(bash scripts-workflow/expat-version.sh "${{ matrix.arch }}"); then
+              break
+            fi
+            if [ "$attempt" = 3 ]; then exit 1; fi
+            echo "Refreshing multiarch package indexes after attempt $attempt"
             sleep 5
           done
 
           sudo apt-get -o Acquire::ForceIPv4=true -o Acquire::Retries=5 install -y \
+            "libexpat1:amd64=$expat" "libexpat1:${{ matrix.arch }}=$expat" "libexpat1-dev:amd64=$expat" \
             libxslt1.1:${{ matrix.arch }} \
             libwebkit2gtk-4.1-dev:${{ matrix.arch }} \
             libayatana-appindicator3-dev:${{ matrix.arch }} \
